@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CivilGuard - Incident Reporting</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; }
+        .hero { background: linear-gradient(135deg, #0d6efd, #0043a8); color: white; padding: 40px 0; margin-bottom: 30px; }
+        .card { border: none; shadow: 0 4px 6px rgba(0,0,0,0.1); transition: transform 0.2s; }
+        .card:hover { transform: translateY(-5px); }
+        .verified-badge { background-color: #198754; color: white; padding: 2px 8px; border-radius: 12px; font-size: 0.8em; }
+        .unverified-badge { background-color: #ffc107; color: black; padding: 2px 8px; border-radius: 12px; font-size: 0.8em; }
+    </style>
+</head>
+<body>
+
+    <div class="hero text-center">
+        <h1>CivilGuard</h1>
+        <p>Real-time Incident Reporting & Coordination</p>
+    </div>
+
+    <div class="container">
+        <div class="row">
+            <div class="col-md-4 mb-4">
+                <div class="card p-4 shadow-sm">
+                    <h4>🚨 Report Incident</h4>
+                    <form id="reportForm">
+                        <div class="mb-3">
+                            <label class="form-label">Type</label>
+                            <select class="form-select" id="type" required>
+                                <option value="Accident">Road Accident</option>
+                                <option value="Fire">Fire / Hazard</option>
+                                <option value="Medical">Medical Emergency</option>
+                                <option value="Crime">Public Safety / Crime</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Description</label>
+                            <textarea class="form-control" id="description" rows="3" required placeholder="Describe what happened..."></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Location</label>
+                            <input type="text" class="form-control" id="location" required placeholder="e.g. Sector 17 Market">
+                            <button type="button" class="btn btn-sm btn-outline-primary mt-2" onclick="getLocation()">📍 Use My GPS</button>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">Submit Report</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="col-md-8">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4>📡 Live Feed</h4>
+                    <button class="btn btn-sm btn-secondary" onclick="loadFeed()">Refresh</button>
+                </div>
+                <div id="feedContainer">
+                    <div class="text-center text-muted">Loading incidents...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = '/api/incidents';
+
+        // 1. Submit Form
+        document.getElementById('reportForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const incident = {
+                type: document.getElementById('type').value,
+                description: document.getElementById('description').value,
+                location: document.getElementById('location').value
+            };
+
+            await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(incident)
+            });
+
+            alert('Incident Reported!');
+            document.getElementById('reportForm').reset();
+            loadFeed();
+        });
+
+        // 2. Load Feed
+        async function loadFeed() {
+            const res = await fetch(API_URL);
+            const data = await res.json();
+            const container = document.getElementById('feedContainer');
+            container.innerHTML = '';
+
+            data.reverse().forEach(inc => {
+                const badge = inc.verified ? 
+                    `<span class="verified-badge">✔ VERIFIED</span>` : 
+                    `<span class="unverified-badge">⚠ Unverified (${inc.upvotes} votes)</span>`;
+                
+                const html = `
+                    <div class="card mb-3">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <h5 class="card-title text-primary">${inc.type}</h5>
+                                ${badge}
+                            </div>
+                            <h6 class="card-subtitle mb-2 text-muted">📍 ${inc.location}</h6>
+                            <p class="card-text">${inc.description}</p>
+                            <button class="btn btn-sm btn-outline-success" onclick="upvote(${inc.id})">👍 Confirm / Upvote</button>
+                            <small class="text-muted ms-2">${new Date(inc.timestamp).toLocaleString()}</small>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += html;
+            });
+        }
+
+        // 3. Upvote Logic (Your Unique Feature)
+        async function upvote(id) {
+            await fetch(`${API_URL}/${id}/upvote`, { method: 'POST' });
+            loadFeed();
+        }
+
+        // 4. GPS Helper
+        function getLocation() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition((pos) => {
+                    document.getElementById('location').value = `Lat: ${pos.coords.latitude}, Lon: ${pos.coords.longitude}`;
+                });
+            } else {
+                alert("Geolocation is not supported by this browser.");
+            }
+        }
+
+        // Load feed on startup
+        loadFeed();
+    </script>
+</body>
+</html>
